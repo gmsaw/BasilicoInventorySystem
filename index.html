@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BASILICO Inventory Mobile</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Marcellus&display=swap" rel="stylesheet">
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Marcellus', 'serif'] },
+                    colors: {
+                        'chef-black': '#1a1a1a',
+                        'chef-gold': '#c5a059',
+                        'dark-bg': '#121212',
+                        'dark-surface': '#1e1e1e'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Smooth Transitions */
+        body, div, nav, aside, table, th, td, input, select, textarea, button {
+            transition: all 0.2s ease-in-out;
+        }
+        /* Mobile Sidebar Transition */
+        .sidebar-transition {
+            transition: transform 0.3s ease-in-out;
+        }
+        
+        /* Custom Scrollbar for Horizontal Tables */
+        .table-container::-webkit-scrollbar {
+            height: 6px; 
+        }
+        .table-container::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 3px;
+        }
+        .dark .table-container::-webkit-scrollbar-thumb {
+            background: #475569;
+        }
+
+        /* Hilangkan spinner pada input number agar terlihat bersih */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 dark:bg-dark-bg dark:text-gray-200 h-screen flex flex-col md:flex-row overflow-hidden">
+
+    <header class="md:hidden bg-chef-black text-white p-4 flex justify-between items-center z-30 shadow-md">
+        <span class="text-xl font-bold text-chef-gold tracking-widest" id="mobile-brand">BASILICO</span>
+        <button onclick="app.toggleSidebar()" class="text-white focus:outline-none p-1 border border-gray-600 rounded">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+        </button>
+    </header>
+
+    <div id="sidebar-overlay" onclick="app.toggleSidebar()" class="fixed inset-0 bg-black bg-opacity-50 z-30 hidden md:hidden glass"></div>
+
+    <aside id="sidebar" class="sidebar-transition fixed md:relative inset-y-0 left-0 w-64 bg-chef-black text-white flex flex-col shadow-xl z-40 transform -translate-x-full md:translate-x-0 h-full">
+        <div class="p-6 text-center border-b border-gray-800">
+            <h1 class="text-2xl font-bold tracking-widest text-chef-gold" id="sidebar-brand">BASILICO</h1>
+            <p class="text-xs text-gray-400 mt-1" id="sidebar-user">Inventory Management</p>
+        </div>
+
+        <nav class="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
+            <button onclick="app.navigate('dashboard')" id="nav-dashboard" class="nav-item w-full flex items-center px-4 py-3 bg-gray-800 text-chef-gold rounded-lg">
+                <span class="mr-3">📊</span> Dashboard
+            </button>
+            <button onclick="app.navigate('inventory')" id="nav-inventory" class="nav-item w-full flex items-center px-4 py-3 hover:bg-gray-800 hover:text-chef-gold rounded-lg">
+                <span class="mr-3">📦</span> Daftar Stok
+            </button>
+            <button onclick="app.navigate('add-item')" id="nav-add-item" class="nav-item w-full flex items-center px-4 py-3 hover:bg-gray-800 hover:text-chef-gold rounded-lg">
+                <span class="mr-3">➕</span> Tambah Barang
+            </button>
+            <button onclick="app.navigate('reports')" id="nav-reports" class="nav-item w-full flex items-center px-4 py-3 hover:bg-gray-800 hover:text-chef-gold rounded-lg">
+                <span class="mr-3">📄</span> Laporan
+            </button>
+            <button onclick="app.navigate('settings')" id="nav-settings" class="nav-item w-full flex items-center px-4 py-3 hover:bg-gray-800 hover:text-chef-gold rounded-lg mt-10 border-t border-gray-700">
+                <span class="mr-3">⚙️</span> Pengaturan
+            </button>
+        </nav>
+    </aside>
+
+    <main class="flex-1 overflow-y-auto p-4 md:p-8 relative w-full" onclick="app.closeSidebarMobile()">
+        
+        <section id="view-dashboard" class="page-view animate-fade-in">
+            <h2 class="text-2xl md:text-3xl font-bold mb-6 border-b pb-2 border-gray-300 dark:border-gray-700">Dashboard</h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                <div class="bg-white dark:bg-dark-surface p-5 rounded-lg shadow border-l-4 border-chef-gold">
+                    <p class="text-gray-500 text-xs uppercase">Total Item</p>
+                    <p class="text-3xl font-bold mt-1" id="stat-total-items">0</p>
+                </div>
+                <div class="bg-white dark:bg-dark-surface p-5 rounded-lg shadow border-l-4 border-red-500">
+                    <p class="text-gray-500 text-xs uppercase">Stok Menipis</p>
+                    <p class="text-3xl font-bold mt-1 text-red-600" id="stat-low-stock">0</p>
+                </div>
+                <div class="bg-white dark:bg-dark-surface p-5 rounded-lg shadow border-l-4 border-green-600">
+                    <p class="text-gray-500 text-xs uppercase">Nilai Aset (Est)</p>
+                    <p class="text-xl font-bold mt-1 text-green-700 truncate" id="stat-value">Rp 0</p>
+                </div>
+            </div>
+
+            <div class="bg-white dark:bg-dark-surface rounded-lg shadow overflow-hidden">
+                <div class="px-6 py-4 border-b dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
+                    <h3 class="font-bold">Aktivitas Terkini</h3>
+                </div>
+                <div class="table-container overflow-x-auto">
+                    <table class="w-full min-w-[500px] text-left whitespace-nowrap">
+                        <thead class="bg-gray-100 dark:bg-gray-700 text-xs uppercase">
+                            <tr>
+                                <th class="px-6 py-3">Waktu</th>
+                                <th class="px-6 py-3">Aktivitas</th>
+                                <th class="px-6 py-3">Tipe</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dashboard-logs" class="text-sm divide-y divide-gray-100 dark:divide-gray-700">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-inventory" class="page-view hidden">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 border-b pb-2 border-gray-300 dark:border-gray-700">
+                <h2 class="text-2xl md:text-3xl font-bold">Daftar Stok</h2>
+                <input type="text" id="search-input" onkeyup="app.renderInventory()" placeholder="Cari barang..." class="w-full md:w-64 bg-white dark:bg-dark-surface border border-gray-300 dark:border-gray-600 px-4 py-2 rounded-md focus:ring-1 focus:ring-chef-gold outline-none">
+            </div>
+
+            <div class="bg-white dark:bg-dark-surface rounded-lg shadow overflow-hidden">
+                <div class="table-container overflow-x-auto">
+                    <table class="w-full min-w-[900px] text-left whitespace-nowrap">
+                        <thead class="bg-gray-100 dark:bg-gray-700 text-xs uppercase font-bold text-gray-600 dark:text-gray-300">
+                            <tr>
+                                <th class="px-4 py-4 w-1/5">Nama Barang</th>
+                                <th class="px-4 py-4">Kategori</th>
+                                <th class="px-4 py-4 text-center">Stok Saat Ini</th>
+                                <th class="px-4 py-4">Lokasi</th>
+                                <th class="px-4 py-4 text-center w-1/4">Update Stok (Manual)</th>
+                                <th class="px-4 py-4 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventory-table-body" class="divide-y divide-gray-100 dark:divide-gray-700 text-sm">
+                            </tbody>
+                    </table>
+                </div>
+                
+                <div id="empty-state" class="hidden p-8 text-center text-gray-500">
+                    Belum ada data barang.
+                </div>
+            </div>
+        </section>
+
+        <section id="view-add-item" class="page-view hidden">
+            <h2 class="text-2xl md:text-3xl font-bold mb-6 border-b pb-2 border-gray-300 dark:border-gray-700">Tambah Barang</h2>
+            <div class="bg-white dark:bg-dark-surface p-6 md:p-8 rounded-lg shadow max-w-3xl mx-auto">
+                <form id="add-form" onsubmit="app.addItem(event)">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                        <div class="col-span-1 md:col-span-2">
+                            <label class="block text-sm font-bold mb-2">Nama Barang</label>
+                            <input type="text" name="name" required class="form-input w-full" placeholder="Contoh: Beras Premium">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold mb-2">Kategori</label>
+                            <select name="category" class="form-input w-full">
+                                <option>Dry Goods</option>
+                                <option>Fresh Produce</option>
+                                <option>Meat & Poultry</option>
+                                <option>Seafood</option>
+                                <option>Dairy</option>
+                                <option>Frozen</option>
+                                <option>Beverage</option>
+                                <option>Other</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold mb-2">Lokasi</label>
+                            <input type="text" name="location" class="form-input w-full" placeholder="Rak A1">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold mb-2">Jumlah Awal</label>
+                            <input type="number" step="0.01" name="qty" required class="form-input w-full" placeholder="0.0">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold mb-2">Satuan</label>
+                            <select name="unit" class="form-input w-full">
+                                <option>Kg</option>
+                                <option>Gram</option>
+                                <option>Liter</option>
+                                <option>Pcs</option>
+                                <option>Pack</option>
+                                <option>Kaleng</option>
+                                <option>Box</option>
+                            </select>
+                        </div>
+                        <div class="col-span-1 md:col-span-2">
+                            <label class="block text-sm font-bold mb-2">Peringatan Stok Minim</label>
+                            <div class="flex items-center">
+                                <input type="number" name="min_qty" value="5" class="form-input w-32 mr-2">
+                                <span class="text-xs text-gray-500">Notifikasi jika stok di bawah ini.</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex justify-end space-x-4">
+                        <button type="button" onclick="app.navigate('inventory')" class="px-6 py-3 rounded border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700">Batal</button>
+                        <button type="submit" class="px-6 py-3 rounded bg-chef-gold text-white hover:bg-yellow-600 shadow-md font-bold">Simpan</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <section id="view-reports" class="page-view hidden">
+            <h2 class="text-2xl md:text-3xl font-bold mb-6 border-b pb-2 border-gray-300 dark:border-gray-700">Laporan & Ekspor</h2>
+            <div class="bg-white dark:bg-dark-surface p-6 md:p-8 rounded-lg shadow max-w-2xl">
+                <p class="mb-6 text-gray-600 dark:text-gray-400">Pilih periode laporan untuk diunduh sebagai PDF.</p>
+                
+                <div class="space-y-4 mb-8">
+                    <div class="flex items-center">
+                        <input type="radio" id="report-type-day" name="reportType" value="day" checked onchange="app.toggleReportInput()" class="text-chef-gold focus:ring-chef-gold">
+                        <label for="report-type-day" class="ml-2">Laporan Harian</label>
+                    </div>
+                    <div id="input-day-container" class="ml-6 mb-4">
+                        <input type="date" id="filter-date" class="form-input">
+                    </div>
+
+                    <div class="flex items-center">
+                        <input type="radio" id="report-type-month" name="reportType" value="month" onchange="app.toggleReportInput()" class="text-chef-gold focus:ring-chef-gold">
+                        <label for="report-type-month" class="ml-2">Laporan Bulanan</label>
+                    </div>
+                    <div id="input-month-container" class="ml-6 hidden">
+                        <input type="month" id="filter-month" class="form-input">
+                    </div>
+                </div>
+
+                <button onclick="app.generatePDF()" class="w-full md:w-auto px-6 py-3 bg-red-600 text-white rounded hover:bg-red-700 transition shadow flex justify-center items-center font-bold">
+                    <span>📄 Download PDF</span>
+                </button>
+            </div>
+        </section>
+
+        <section id="view-settings" class="page-view hidden">
+            <h2 class="text-2xl md:text-3xl font-bold mb-6 border-b pb-2 border-gray-300 dark:border-gray-700">Pengaturan</h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="bg-white dark:bg-dark-surface p-6 rounded-lg shadow">
+                    <h3 class="text-xl font-bold mb-4 text-chef-gold">👤 Akun Resto</h3>
+                    <form onsubmit="app.saveUser(event)">
+                        <div class="mb-4">
+                            <label class="block text-sm font-bold mb-2">Nama Restoran</label>
+                            <input type="text" id="setting-resto-name" class="form-input w-full">
+                        </div>
+                        <div class="mb-4">
+                            <label class="block text-sm font-bold mb-2">Nama Admin</label>
+                            <input type="text" id="setting-user-name" class="form-input w-full">
+                        </div>
+                        <button type="submit" class="bg-gray-800 text-chef-gold px-4 py-2 rounded hover:bg-black transition text-sm font-bold">Simpan Profil</button>
+                    </form>
+                </div>
+
+                <div class="bg-white dark:bg-dark-surface p-6 rounded-lg shadow">
+                    <h3 class="text-xl font-bold mb-4 text-chef-gold">🎨 Tema</h3>
+                    <div class="flex items-center justify-between">
+                        <span>Mode Aplikasi</span>
+                        <button onclick="app.toggleTheme()" id="btn-theme-toggle" class="px-4 py-2 border border-gray-400 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-sm">
+                            🌙 Dark Mode
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-dark-surface p-6 rounded-lg shadow md:col-span-2 border-t-4 border-chef-gold">
+                    <h3 class="text-xl font-bold mb-4 text-chef-gold">💾 Manajemen Database</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="border p-4 rounded dark:border-gray-700">
+                            <h4 class="font-bold mb-2">Backup Data</h4>
+                            <button onclick="app.backupData()" class="w-full bg-blue-600 text-white px-3 py-2 rounded hover:bg-blue-700 text-sm">Download JSON</button>
+                        </div>
+                        <div class="border p-4 rounded dark:border-gray-700">
+                            <h4 class="font-bold mb-2">Restore Data</h4>
+                            <input type="file" id="file-upload" accept=".json" class="hidden" onchange="app.restoreData(this)">
+                            <button onclick="document.getElementById('file-upload').click()" class="w-full bg-green-600 text-white px-3 py-2 rounded hover:bg-green-700 text-sm">Upload JSON</button>
+                        </div>
+                        <div class="border p-4 rounded border-red-200 bg-red-50 dark:bg-red-900/10 dark:border-red-900">
+                            <h4 class="font-bold mb-2 text-red-600">Reset Total</h4>
+                            <button onclick="app.clearData()" class="w-full bg-red-600 text-white px-3 py-2 rounded hover:bg-red-700 text-sm">Hapus Semua Data</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // Shared Input Styles
+        const inputClasses = "bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-600 px-4 py-3 rounded focus:border-chef-gold outline-none transition-colors";
+        document.querySelectorAll('.form-input').forEach(el => el.className += " " + inputClasses);
+
+        const app = {
+            data: [],
+            logs: [],
+            user: { restoName: "BASILICO", userName: "Admin Resto" },
+            
+            init() {
+                const sData = localStorage.getItem('basilico_inventory');
+                const sLogs = localStorage.getItem('basilico_logs');
+                const sUser = localStorage.getItem('basilico_user');
+                const sTheme = localStorage.getItem('basilico_theme');
+                
+                if (sData) this.data = JSON.parse(sData);
+                if (sLogs) this.logs = JSON.parse(sLogs);
+                if (sUser) this.user = JSON.parse(sUser);
+                
+                this.updateUserUI();
+                this.applyTheme(sTheme === 'dark');
+                this.renderDashboard();
+                this.renderInventory();
+                
+                const dateEl = document.getElementById('filter-date');
+                if(dateEl) dateEl.valueAsDate = new Date();
+            },
+
+            save() {
+                localStorage.setItem('basilico_inventory', JSON.stringify(this.data));
+                localStorage.setItem('basilico_logs', JSON.stringify(this.logs));
+                localStorage.setItem('basilico_user', JSON.stringify(this.user));
+                this.renderDashboard();
+            },
+
+            // --- RESPONSIVE SIDEBAR ---
+            toggleSidebar() {
+                const sidebar = document.getElementById('sidebar');
+                const overlay = document.getElementById('sidebar-overlay');
+                if (sidebar.classList.contains('-translate-x-full')) {
+                    sidebar.classList.remove('-translate-x-full');
+                    overlay.classList.remove('hidden');
+                } else {
+                    sidebar.classList.add('-translate-x-full');
+                    overlay.classList.add('hidden');
+                }
+            },
+            closeSidebarMobile() {
+                if (window.innerWidth < 768) {
+                    const sidebar = document.getElementById('sidebar');
+                    if (!sidebar.classList.contains('-translate-x-full')) {
+                        sidebar.classList.add('-translate-x-full');
+                        document.getElementById('sidebar-overlay').classList.add('hidden');
+                    }
+                }
+            },
+
+            // --- NAVIGATION ---
+            navigate(tabName) {
+                document.querySelectorAll('.page-view').forEach(el => el.classList.add('hidden'));
+                const target = document.getElementById('view-' + tabName);
+                if(target) target.classList.remove('hidden');
+                
+                document.querySelectorAll('.nav-item').forEach(el => {
+                    el.classList.remove('bg-gray-800', 'text-chef-gold');
+                    el.classList.add('hover:bg-gray-800', 'hover:text-chef-gold');
+                });
+                const activeNav = document.getElementById('nav-' + tabName);
+                if(activeNav) {
+                    activeNav.classList.remove('hover:bg-gray-800', 'hover:text-chef-gold');
+                    activeNav.classList.add('bg-gray-800', 'text-chef-gold');
+                }
+                this.closeSidebarMobile();
+            },
+
+            // --- THEME & USER ---
+            applyTheme(isDark) {
+                const html = document.documentElement;
+                const btn = document.getElementById('btn-theme-toggle');
+                if (isDark) {
+                    html.classList.add('dark');
+                    if(btn) btn.innerText = '☀️ Light Mode';
+                    localStorage.setItem('basilico_theme', 'dark');
+                } else {
+                    html.classList.remove('dark');
+                    if(btn) btn.innerText = '🌙 Dark Mode';
+                    localStorage.setItem('basilico_theme', 'light');
+                }
+            },
+            toggleTheme() {
+                this.applyTheme(!document.documentElement.classList.contains('dark'));
+            },
+            saveUser(e) {
+                e.preventDefault();
+                this.user.restoName = document.getElementById('setting-resto-name').value;
+                this.user.userName = document.getElementById('setting-user-name').value;
+                this.save();
+                this.updateUserUI();
+                alert("Profil disimpan.");
+            },
+            updateUserUI() {
+                document.getElementById('sidebar-brand').innerText = this.user.restoName;
+                document.getElementById('mobile-brand').innerText = this.user.restoName;
+                document.getElementById('sidebar-user').innerText = this.user.userName;
+                document.getElementById('setting-resto-name').value = this.user.restoName;
+                document.getElementById('setting-user-name').value = this.user.userName;
+            },
+
+            // --- CORE LOGIC ---
+            addItem(e) {
+                e.preventDefault();
+                const form = e.target;
+                const newItem = {
+                    id: Date.now(),
+                    name: form.name.value,
+                    category: form.category.value,
+                    location: form.location.value,
+                    qty: parseFloat(form.qty.value), // Parse Float for Decimals
+                    unit: form.unit.value,
+                    min_qty: parseInt(form.min_qty.value)
+                };
+                this.data.push(newItem);
+                this.logActivity(`Input: ${newItem.name}`, 'Masuk');
+                this.save();
+                form.reset();
+                this.navigate('inventory');
+                this.renderInventory();
+                alert('Barang ditambahkan!');
+            },
+            
+            // --- FUNGSI UPDATE STOK BARU (MANUAL INPUT) ---
+            manualUpdate(id, type) {
+                // Ambil nilai dari input spesifik berdasarkan ID
+                const inputEl = document.getElementById(`qty-input-${id}`);
+                const inputValue = inputEl.value;
+
+                if (!inputValue || inputValue <= 0) {
+                    alert("Masukkan jumlah yang valid (angka positif).");
+                    return;
+                }
+
+                const amount = parseFloat(inputValue);
+                const item = this.data.find(x => x.id === id);
+                
+                if (item) {
+                    if (type === 'in') {
+                        item.qty += amount;
+                        this.logActivity(`Restock: ${item.name} (+${amount} ${item.unit})`, 'Masuk');
+                    } else {
+                        // Cek agar tidak minus (opsional)
+                        if (item.qty - amount < 0) {
+                            if(!confirm(`Stok tidak cukup (Sisa: ${item.qty}). Lanjutkan hingga 0?`)) return;
+                            item.qty = 0;
+                        } else {
+                            item.qty -= amount;
+                        }
+                        this.logActivity(`Keluar: ${item.name} (-${amount} ${item.unit})`, 'Keluar');
+                    }
+                    
+                    // Pembulatan desimal agar tidak error (contoh: 0.1 + 0.2 = 0.300000004)
+                    item.qty = Math.round(item.qty * 100) / 100;
+
+                    this.save();
+                    this.renderInventory();
+                    
+                    // Reset input field setelah sukses
+                    // inputEl.value = ''; // Uncomment jika ingin auto-clear
+                }
+            },
+
+            deleteItem(id) {
+                if(confirm('Hapus item ini?')) {
+                    const item = this.data.find(x => x.id === id);
+                    this.logActivity(`Hapus: ${item.name}`, 'Hapus');
+                    this.data = this.data.filter(i => i.id !== id);
+                    this.save();
+                    this.renderInventory();
+                }
+            },
+            logActivity(desc, type) {
+                this.logs.unshift({ date: new Date().toISOString(), desc, type });
+                if(this.logs.length > 200) this.logs.pop();
+            },
+
+            // --- RENDER ---
+            renderInventory() {
+                const tbody = document.getElementById('inventory-table-body');
+                const emptyState = document.getElementById('empty-state');
+                const search = document.getElementById('search-input').value.toLowerCase();
+                
+                tbody.innerHTML = '';
+                if (this.data.length === 0) {
+                    emptyState.classList.remove('hidden');
+                    return;
+                }
+                emptyState.classList.add('hidden');
+
+                const filtered = this.data.filter(item => item.name.toLowerCase().includes(search));
+                filtered.forEach(item => {
+                    const isLow = item.qty <= item.min_qty;
+                    const stockClass = isLow ? 'text-red-500 font-bold' : 'text-green-600 font-bold';
+                    
+                    // Render Row dengan Input Manual
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-gray-50 dark:hover:bg-gray-800 transition border-b dark:border-gray-800">
+                            <td class="px-4 py-4 font-medium">${item.name}</td>
+                            <td class="px-4 py-4"><span class="px-2 py-1 bg-gray-200 dark:bg-gray-600 rounded text-xs">${item.category}</span></td>
+                            <td class="px-4 py-4 text-center ${stockClass}">${item.qty} <span class="text-xs text-gray-500 font-normal">${item.unit}</span> ${isLow ? '⚠️' : ''}</td>
+                            <td class="px-4 py-4 text-gray-500">${item.location}</td>
+                            
+                            <td class="px-4 py-4">
+                                <div class="flex items-center justify-center space-x-2">
+                                    <input type="number" id="qty-input-${item.id}" step="0.01" min="0" placeholder="0" 
+                                           class="w-20 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded px-2 py-1 text-sm text-center focus:border-chef-gold outline-none">
+                                    <button onclick="app.manualUpdate(${item.id}, 'in')" class="bg-green-100 text-green-700 hover:bg-green-200 border border-green-200 px-3 py-1 rounded text-xs font-bold transition">
+                                        Masuk
+                                    </button>
+                                    <button onclick="app.manualUpdate(${item.id}, 'out')" class="bg-red-100 text-red-700 hover:bg-red-200 border border-red-200 px-3 py-1 rounded text-xs font-bold transition">
+                                        Keluar
+                                    </button>
+                                </div>
+                            </td>
+
+                            <td class="px-4 py-4 text-center">
+                                <button onclick="app.deleteItem(${item.id})" class="text-red-500 hover:text-red-700 text-sm">Hapus</button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            },
+            renderDashboard() {
+                document.getElementById('stat-total-items').innerText = this.data.length;
+                document.getElementById('stat-low-stock').innerText = this.data.filter(i => i.qty <= i.min_qty).length;
+                
+                const logBody = document.getElementById('dashboard-logs');
+                logBody.innerHTML = '';
+                this.logs.slice(0, 5).forEach(log => {
+                    const d = new Date(log.date);
+                    const time = d.toLocaleTimeString('id-ID', {hour:'2-digit', minute:'2-digit'});
+                    logBody.innerHTML += `
+                        <tr class="border-b dark:border-gray-700">
+                            <td class="px-6 py-3 text-gray-500 text-xs">${time}</td>
+                            <td class="px-6 py-3">${log.desc}</td>
+                            <td class="px-6 py-3 text-xs opacity-70">${log.type}</td>
+                        </tr>
+                    `;
+                });
+            },
+
+            // --- DATABASE & PDF ---
+            backupData() {
+                const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({
+                    inventory: this.data, logs: this.logs, user: this.user, timestamp: new Date()
+                }));
+                const a = document.createElement('a');
+                a.href = dataStr;
+                a.download = `Backup_${this.user.restoName}_${Date.now()}.json`;
+                document.body.appendChild(a); a.click(); a.remove();
+            },
+            restoreData(input) {
+                const file = input.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const backup = JSON.parse(e.target.result);
+                        if (backup.inventory && backup.logs) {
+                            if(confirm("Timpa data saat ini?")) {
+                                this.data = backup.inventory;
+                                this.logs = backup.logs;
+                                if(backup.user) this.user = backup.user;
+                                this.save();
+                                this.updateUserUI();
+                                this.renderInventory();
+                                this.renderDashboard();
+                                alert("Data dipulihkan!");
+                            }
+                        } else alert("Format salah.");
+                    } catch (e) { alert("Error membaca file."); }
+                };
+                reader.readAsText(file);
+                input.value = '';
+            },
+            clearData() {
+                if(confirm("HAPUS SEMUA DATA PERMANEN?")) {
+                    localStorage.removeItem('basilico_inventory');
+                    localStorage.removeItem('basilico_logs');
+                    this.data = []; this.logs = [];
+                    this.renderDashboard(); this.renderInventory();
+                    alert("Aplikasi di-reset.");
+                }
+            },
+            toggleReportInput() {
+                const isDay = document.getElementById('report-type-day').checked;
+                document.getElementById('input-day-container').classList.toggle('hidden', !isDay);
+                document.getElementById('input-month-container').classList.toggle('hidden', isDay);
+            },
+            generatePDF() {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                const isDay = document.getElementById('report-type-day').checked;
+                let filtered = [], title = "";
+
+                if (isDay) {
+                    const val = document.getElementById('filter-date').value;
+                    if(!val) return alert("Pilih tanggal");
+                    title = "Harian: " + val;
+                    filtered = this.logs.filter(l => l.date.startsWith(val));
+                } else {
+                    const val = document.getElementById('filter-month').value;
+                    if(!val) return alert("Pilih bulan");
+                    title = "Bulanan: " + val;
+                    filtered = this.logs.filter(l => l.date.startsWith(val));
+                }
+
+                if(filtered.length === 0) return alert("Data kosong.");
+
+                doc.setFont("times", "bold"); doc.setFontSize(18);
+                doc.text(this.user.restoName.toUpperCase(), 105, 20, null, null, "center");
+                doc.setFontSize(12); doc.text(title, 105, 30, null, null, "center");
+                
+                doc.autoTable({
+                    startY: 40,
+                    head: [['Waktu', 'Tipe', 'Aktivitas']],
+                    body: filtered.map(l => [new Date(l.date).toLocaleString('id-ID'), l.type, l.desc]),
+                    theme: 'grid',
+                    headStyles: { fillColor: [197, 160, 89] }
+                });
+                doc.save(`Laporan_${Date.now()}.pdf`);
+            }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => app.init());
+    </script>
+</body>
+</html>
